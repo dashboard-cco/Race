@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Race</title>
+<meta name="claude:search" content="Jogo de corrida sem fim para celular: o carro acelera sozinho e você troca de faixa inclinando o aparelho, com um botão de freio para as curvas fechadas. Estrada de três faixas em perspectiva ao entardecer, com curvas e carros para desviar; acaba depois de três batidas. Estilo arcade de corrida em pseudo-3D, com recorde de distância.">
+<meta name="theme-color" content="#2f74c0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Racing+Sans+One&display=swap">
+<style>
+/* VOICE: arcade de beira de estrada, alegre e direto, frases curtas.
+   IDEA: um cartaz de corrida colado no para-brisa: o próprio jogo é a imagem.
+   PICTURE: estrada de três faixas em perspectiva ao entardecer, carros e árvores desenhados por código.
+   COLOUR and TYPE: céu azul, asfalto, creme e o vermelho da zebra (#e2412f); Racing Sans One nos números, Barlow no texto.
+   LAYOUT: canvas na tela toda; HUD fino no topo, FREIO grande embaixo à direita; cartões centrais (duas colunas deitado). */
+:root{--red:#e2412f;--red-dark:#a92a1b;--cream:#fffaf0;--ink:#1f1d1a;--muted:#5d5850;--line:#e3d9c6;
+  --st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#2f74c0}
+body{font:16px/1.45 Barlow,system-ui,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #ffcc1f;outline-offset:2px}
+#road{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+.hud-top{position:absolute;top:calc(10px + var(--st));left:calc(12px + var(--sl));right:calc(12px + var(--sr));
+  display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.read{display:flex;align-items:baseline;gap:4px;padding:5px 12px 7px;border-radius:12px;background:rgba(18,20,28,.42);white-space:nowrap}
+.read b{font:400 30px/1 'Racing Sans One',Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.read span{font-size:13px;font-weight:700;opacity:.85}
+.hud-right{display:flex;align-items:center;gap:8px}
+#lives{display:flex;gap:3px;padding:8px 8px;border-radius:12px;background:rgba(18,20,28,.42);color:#ff6a52}
+#lives svg{width:24px;height:19px;display:block}
+#lives .lost{color:#fff;opacity:.3}
+#btn-pause{pointer-events:auto;width:44px;height:44px;border:0;border-radius:12px;background:rgba(18,20,28,.5);color:#fff;
+  font:700 15px/1 Barlow,sans-serif;letter-spacing:1px}
+#brake{pointer-events:auto;position:absolute;right:calc(16px + var(--sr));bottom:calc(18px + var(--sb));width:96px;height:96px;
+  border-radius:50%;border:4px solid rgba(255,255,255,.9);color:#fff;touch-action:none;
+  background:radial-gradient(circle at 35% 30%,#ff7a63,var(--red) 55%,var(--red-dark));
+  font:400 21px/1 'Racing Sans One',Barlow,sans-serif;box-shadow:0 6px 0 #6e1a10,0 10px 18px rgba(0,0,0,.35)}
+#brake.on{transform:translateY(5px);box-shadow:0 1px 0 #6e1a10,0 4px 10px rgba(0,0,0,.35);filter:brightness(.9)}
+#steer{position:absolute;left:50%;bottom:calc(24px + var(--sb));width:150px;height:10px;margin-left:-75px;border-radius:6px;background:rgba(18,20,28,.42)}
+#steer i{position:absolute;left:50%;top:-5px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#ffcc1f;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#steer::after{content:"";position:absolute;left:50%;top:-3px;width:2px;height:16px;margin-left:-1px;background:rgba(255,255,255,.6)}
+#hud.touch #steer{display:none}
+#touch-hint{position:absolute;left:calc(12px + var(--sl));right:calc(124px + var(--sr));bottom:calc(30px + var(--sb));display:none;
+  justify-content:space-between;font:700 15px/1.2 Barlow,sans-serif;text-shadow:0 2px 5px rgba(0,0,0,.6)}
+#hud.touch #touch-hint{display:flex;animation:fade-out .8s 4s forwards}
+@keyframes fade-out{to{opacity:0}}
+#touch-hint span{padding:8px 12px;border-radius:10px;background:rgba(18,20,28,.35)}
+
+#count{position:fixed;left:0;right:0;top:28%;text-align:center;pointer-events:none;color:#fff;
+  font:400 clamp(72px,20vw,150px)/1 'Racing Sans One',Barlow,sans-serif;text-shadow:0 5px 0 var(--red),0 12px 26px rgba(0,0,0,.4)}
+#count.pop{animation:pop .95s ease-out both}
+@keyframes pop{0%{transform:scale(1.5);opacity:0}18%{transform:scale(1);opacity:1}80%{opacity:1}100%{transform:scale(.92);opacity:0}}
+#flash{position:fixed;inset:0;background:#ff2d1a;opacity:0;pointer-events:none}
+#flash.go{animation:flash .5s ease-out}
+@keyframes flash{0%{opacity:.55}100%{opacity:0}}
+#toast{position:fixed;left:50%;top:calc(74px + var(--st));transform:translateX(-50%);width:max-content;max-width:min(92vw,440px);
+  padding:10px 16px;border-radius:12px;background:rgba(18,20,28,.85);color:#fff;font-weight:700;text-align:center;pointer-events:none}
+
+/* Telas */
+.screen{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:auto;touch-action:pan-y;
+  padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));
+  background:linear-gradient(180deg,rgba(12,18,34,.05),rgba(12,18,34,.42))}
+.card{position:relative;width:min(100%,400px);overflow:hidden;border-radius:20px;background:var(--cream);
+  padding:30px 22px 18px;box-shadow:0 18px 44px rgba(0,0,0,.38)}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;
+  background:repeating-conic-gradient(#1f1d1a 0 25%,#fffaf0 0 50%) 0 0/12px 12px}
+.logo{margin:0;font:400 68px/.9 'Racing Sans One',Barlow,sans-serif;color:var(--red);transform:skewX(-8deg);transform-origin:left bottom}
+.tag{margin:6px 0 0;font-size:17px;font-weight:700}
+.how{list-style:none;margin:16px 0 4px;padding:0;display:grid;gap:10px}
+.how li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;font-size:16px;line-height:1.3}
+.how svg{width:40px;height:40px;display:block}
+.label{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#efe6d3}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:700;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.opts{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:8px}
+.opts label{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:500}
+.opts input{width:20px;height:20px;margin:0;accent-color:var(--red)}
+.cta{display:block;width:100%;min-height:58px;margin-top:12px;border:0;border-radius:14px;background:var(--red);color:#fff;
+  font:400 27px/1 'Racing Sans One',Barlow,sans-serif;box-shadow:0 5px 0 var(--red-dark)}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 var(--red-dark)}
+.ghost{display:block;width:100%;min-height:48px;margin-top:10px;border:2px solid var(--line);border-radius:14px;background:transparent;font-weight:700}
+.best{margin:12px 0 0;text-align:center;color:var(--muted)}
+.best b{color:var(--ink)}
+.card h2{margin:0;font:400 40px/1 'Racing Sans One',Barlow,sans-serif;color:var(--red)}
+.big{margin:14px 0 0;display:flex;align-items:baseline;gap:6px}
+.big b{font:400 64px/1 'Racing Sans One',Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.big span{font-size:20px;font-weight:700;color:var(--muted)}
+.badge{display:inline-block;margin:8px 0 0;padding:4px 10px;border-radius:8px;background:#ffcc1f;font-weight:700}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 6px}
+.stats div{padding:10px 12px;border-radius:12px;background:#f3ecdd}
+.stats dt{font-size:13px;font-weight:700;color:var(--muted)}
+.stats dd{margin:2px 0 0;font:400 24px/1.1 'Racing Sans One',Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{margin:10px 0 0;font-size:14px;color:var(--muted)}
+
+@media (max-width:520px){
+  .hud-right{flex-direction:column-reverse;align-items:flex-end}
+  .read b{font-size:26px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .card{width:min(100%,700px);padding:24px 20px 14px}
+  #start .card{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+  .logo{font-size:52px}
+  .how{gap:6px;margin-top:10px}
+  .how li{font-size:15px}
+  .label{margin-top:0}
+  .cta{min-height:52px}
+  .big b{font-size:52px}
+}
+</style>
+</head>
+<body>
+<canvas id="road" aria-label="Pista da corrida"></canvas>
+<div id="flash"></div>
+
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div class="read"><b id="speed">0</b><span>km/h</span></div>
+    <div class="read"><b id="dist">0</b><span>m</span></div>
+    <div class="hud-right">
+      <div id="lives" aria-label="Vidas"></div>
+      <button id="btn-pause" type="button" aria-label="Pausar">II</button>
+    </div>
+  </div>
+  <div id="steer" aria-hidden="true"><i id="steer-dot"></i></div>
+  <div id="touch-hint" aria-hidden="true"><span>&#9664; toque aqui</span><span>toque aqui &#9654;</span></div>
+  <button id="brake" type="button" aria-label="Freio">FREIO</button>
+</div>
+
+<div id="count" hidden></div>
+
+<section id="start" class="screen" aria-label="Início">
+  <div class="card">
+    <div>
+      <h1 class="logo">Race</h1>
+      <p class="tag">Estrada sem fim. Três batidas e acabou.</p>
+      <ul class="how">
+        <li>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(-18 20 21)"><rect x="12" y="7" width="16" height="27" rx="3" fill="#2b2d33"/><rect x="14.5" y="10" width="11" height="19" rx="1.5" fill="#8fc1e3"/></g><path d="M5 26a16 16 0 0 1 4-12M35 14a16 16 0 0 1-4 12" stroke="#e2412f" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
+          <span><b>Incline o celular</b> para trocar de faixa.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#e2412f"/><circle cx="20" cy="20" r="14.5" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/><text x="20" y="23.5" text-anchor="middle" font-family="Racing Sans One, sans-serif" font-size="9.5" fill="#fff">FREIO</text></svg>
+          <span>Acelera sozinho. <b>Segure FREIO</b> nas curvas fechadas.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 3h12l10 34H4z" fill="#6f7279"/><path d="M18 3 14.7 37M22 3l3.3 34" stroke="#f3efe4" stroke-width="1.6" stroke-dasharray="4 3"/><rect x="18" y="9" width="4" height="4" rx="1" fill="#2f6fd6"/><rect x="11" y="18" width="5" height="4.5" rx="1.2" fill="#f2c230"/><rect x="27" y="28" width="7" height="6" rx="1.6" fill="#e2412f"/></svg>
+          <span><b>Desvie dos carros</b> nas três faixas.</span>
+        </li>
+      </ul>
+    </div>
+    <div>
+      <p class="label" id="control-label">Controle</p>
+      <div class="seg" role="radiogroup" aria-labelledby="control-label">
+        <button type="button" role="radio" data-control="tilt">Inclinação</button>
+        <button type="button" role="radio" data-control="touch">Toque</button>
+      </div>
+      <div class="opts">
+        <label id="invert-row"><input type="checkbox" id="opt-invert"> Inverter inclinação</label>
+        <label><input type="checkbox" id="opt-sound"> Som</label>
+      </div>
+      <button id="btn-play" class="cta" type="button">Jogar</button>
+      <p class="best">Recorde: <b id="best">—</b></p>
+    </div>
+  </div>
+</section>
+
+<section id="pause" class="screen" aria-label="Pausa" hidden>
+  <div class="card">
+    <h2>Pausado</h2>
+    <p class="note">Ao continuar, segure o celular do jeito confortável durante a contagem: essa posição vira o centro.</p>
+    <button id="btn-resume" class="cta" type="button">Continuar</button>
+    <button id="btn-quit" class="ghost" type="button">Sair para o menu</button>
+  </div>
+</section>
+
+<section id="over" class="screen" aria-label="Fim de jogo" hidden>
+  <div class="card">
+    <h2>Fim de jogo</h2>
+    <p class="big"><b id="final-dist">0</b><span>metros</span></p>
+    <p id="new-best" class="badge" hidden>Novo recorde!</p>
+    <dl class="stats">
+      <div><dt>Ultrapassagens</dt><dd id="final-overtakes">0</dd></div>
+      <div><dt>Recorde</dt><dd id="final-best">0 m</dd></div>
+    </dl>
+    <button id="btn-again" class="cta" type="button">Jogar de novo</button>
+    <button id="btn-menu" class="ghost" type="button">Menu</button>
+  </div>
+</section>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="js/logic.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

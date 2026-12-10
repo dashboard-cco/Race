@@ -1,0 +1,9 @@
+{
+  "name": "race",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jogo de corrida sem fim para celular (inclinação + freio)",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

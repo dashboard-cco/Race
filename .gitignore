@@ -1,0 +1,3 @@
+# APK gerado (vai para a release, não para o Git)
+dist/
+node_modules/
