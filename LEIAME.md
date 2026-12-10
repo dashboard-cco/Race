@@ -22,9 +22,9 @@ Jogo de corrida sem fim para celular. O carro acelera sozinho; você troca de fa
 - No iPhone, o Safari pergunta se pode usar o sensor: toque em "Permitir".
 - Aberto pelo endereço do computador na rede (http://192.168…), o jogo roda, mas só por toque.
 
-**Pelo APK (Android):** o arquivo fica em `dist\Race.apk`. O app abre a mesma página, sem precisar de internet.
+**Pelo APK (Android):** o app abre a mesma página, sem precisar de internet.
 
-1. Passe o `Race.apk` para o celular: cabo USB, Google Drive ou mandando para você mesmo no WhatsApp.
+1. No celular, baixe a versão mais nova em **https://github.com/dashboard-cco/Race/releases/latest/download/Race.apk**. Outra opção é passar o `dist\Race.apk` deste PC por cabo USB, Google Drive ou WhatsApp.
 2. Toque no arquivo. Na primeira vez, o Android pede para **permitir instalar apps desta origem**. Permita para o app que abriu o arquivo (Arquivos, Drive ou WhatsApp).
 3. Abra o "Race" pelo ícone. Funciona do Android 7 em diante.
 
